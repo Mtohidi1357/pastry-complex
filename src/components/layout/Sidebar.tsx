@@ -4,16 +4,18 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { jwtDecode } from "jwt-decode";
-import { notifyAuthChange, useStoredValue } from "@/hooks/useStoredValue";
+import { useStoredValue } from "@/hooks/useStoredValue";
 import { canRestoreRequests } from "@/features/dailyRequest/requestRestorePolicy";
 import { canCreateRequests } from "@/features/dailyRequest/requestCreationPolicy";
 import { canViewStock } from "@/features/stock/stockPolicy";
+import { clearSession } from "@/features/auth/clientSession";
 import styles from "./Sidebar.module.css";
 
 type Props = { isOpen: boolean; onClose: () => void };
-type SymbolName = "sales" | "return" | "workshop" | "waste" | "count" | "catalog" | "stock" | "inbox" | "monitor" | "trash" | "plus" | "refresh" | "logout" | "chevron" | "close";
+type SymbolName = "users" | "sales" | "return" | "workshop" | "waste" | "count" | "catalog" | "stock" | "inbox" | "monitor" | "trash" | "plus" | "refresh" | "logout" | "chevron" | "close";
 function SidebarIcon({ name }: { name: SymbolName }) {
     const paths: Record<SymbolName, string> = {
+        users: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M22 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75",
         sales: "M4 5h16v16H4z M8 3v4 M16 3v4 M4 10h16 M8 14h2 M14 14h2 M8 18h2 M14 18h2",
         return: "M9 4 4 9l5 5 M4 9h10a6 6 0 0 1 0 12h-3",
         workshop: "M3 21V9l6-3v5l6-4v4l6-3v13H3 M6 15h3 M12 15h3 M17 15h2 M6 18h3 M12 18h3 M17 18h2",
@@ -41,16 +43,17 @@ export default function Sidebar({ isOpen, onClose }: Props) {
     if (token) { try { user = jwtDecode<{ username: string; roleCode: string }>(token); } catch { /* Login handles expired sessions. */ } }
     const username = user?.username ?? "User";
     const initials = username.slice(0, 2).toUpperCase();
-    const roleNames: Record<string, string> = { ADMIN: "Administrator", BM: "Branch manager", INV: "Inventory", WM: "Workshop manager" };
+    const roleNames: Record<string, string> = { SP: "Sales person", ADMIN: "Administrator", BM: "Branch manager", INV: "Inventory", WM: "Workshop manager" };
     const links: { href: string; label: string; icon: SymbolName }[] = [
+        { href: "/change-password", label: "My password", icon: "users" },
         { href: "/dashboard/inbox", label: "Inbox", icon: "inbox" },
         ...(canViewStock(user?.roleCode) ? [{ href: "/dashboard/stock", label: "Receiving & stock", icon: "stock" as const }, ...(branchType === "BAKERY" ? [] : [{ href: "/dashboard/waste", label: "Waste & damage", icon: "waste" as const }])] : []),
         ...((["WM", "ADMIN"].includes(user?.roleCode ?? "") || (user?.roleCode === "INV" && branchType === "BAKERY")) ? [{ href: "/dashboard/workshop-stock", label: "Workshop stock", icon: "workshop" as const }] : []),
         ...(["WM", "INV", "BM", "ADMIN"].includes(user?.roleCode ?? "") ? [{ href: "/dashboard/deliveries", label: "Deliveries & transit", icon: "stock" as const }] : []),
         ...(["INV", "BM", "WM", "ADMIN"].includes(user?.roleCode ?? "") ? [{ href: "/dashboard/stock-counts", label: "Physical stock counts", icon: "count" as const }] : []),
         ...(["INV", "BM", "WM", "ADMIN"].includes(user?.roleCode ?? "") ? [{ href: "/dashboard/returns", label: "Product returns", icon: "return" as const }, { href: user?.roleCode === "ADMIN" ? "/dashboard/inventory-monitor" : "/dashboard/inventory", label: user?.roleCode === "ADMIN" ? "Inventory Monitor" : "Inventory & transit", icon: "monitor" as const }] : []),
-        ...(["INV", "BM", "ADMIN"].includes(user?.roleCode ?? "") && (user?.roleCode === "ADMIN" || branchType !== "BAKERY") ? [{ href: "/dashboard/sales", label: "Daily sales", icon: "sales" as const }] : []),
-        ...(user?.roleCode === "ADMIN" ? [{ href: "/dashboard/monitor", label: "Request Monitor", icon: "monitor" as const }, { href: "/dashboard/products", label: "Products", icon: "catalog" as const }] : []),
+        ...(["SP", "BM", "ADMIN"].includes(user?.roleCode ?? "") && (user?.roleCode === "ADMIN" || branchType !== "BAKERY") ? [{ href: "/dashboard/sales", label: "Sales batches", icon: "sales" as const }] : []),
+        ...(user?.roleCode === "ADMIN" ? [{ href: "/dashboard/users", label: "Users", icon: "users" as const }, { href: "/dashboard/monitor", label: "Request Monitor", icon: "monitor" as const }, { href: "/dashboard/products", label: "Products", icon: "catalog" as const }] : []),
         ...(canRestoreRequests(user?.roleCode) ? [{ href: "/dashboard/trash", label: "Deleted requests", icon: "trash" as const }] : []),
     ];
     useEffect(() => {
@@ -71,9 +74,7 @@ export default function Sidebar({ isOpen, onClose }: Props) {
     }, [isOpen, expanded, onClose]);
     function close() { setExpanded(false); onClose(); }
     function logout() {
-        localStorage.removeItem("token"); localStorage.removeItem("user");
-        document.cookie = "token=; path=/; max-age=0";
-        notifyAuthChange(); close(); router.push("/login");
+        clearSession(); close(); router.push("/login");
     }
     return <>
         {isOpen && <button type="button" className={styles.overlay} onClick={close} aria-label="Close navigation" />}

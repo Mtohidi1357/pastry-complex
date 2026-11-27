@@ -109,6 +109,14 @@ model User {
   salesReversed SalesReport[]      @relation("SalesReverser")
   salesEvents   SalesReportEvent[] @relation("SalesActor")
 
+  authVersion        Int              @default(1)
+  managementVersion  Int              @default(1)
+  mustChangePassword Boolean          @default(false)
+  adminHistory       UserAdminEvent[] @relation("UserAdminTarget")
+  adminActions       UserAdminEvent[] @relation("UserAdminActor")
+
+  salesAssigned SalesReport[] @relation("SalesAssignee")
+
   @@index([branchId])
   @@index([roleId])
   @@map("users")
@@ -916,12 +924,16 @@ model SalesReport {
   events           SalesReportEvent[]
   movements        StockMovement[]
 
+  assignedToId String?
+  assignedTo   User?   @relation("SalesAssignee", fields: [assignedToId], references: [id], onDelete: Restrict)
+
   @@index([branchId, status, businessDate])
   @@index([dayId])
   @@index([createdById])
   @@index([postedById])
   @@index([reversedById])
   @@index([correctsReportId])
+  @@index([assignedToId, status])
   @@map("sales_reports")
 }
 
@@ -955,4 +967,21 @@ model SalesReportEvent {
   @@index([reportId, createdAt])
   @@index([actorId])
   @@map("sales_report_events")
+}
+
+model UserAdminEvent {
+  id        String   @id @default(uuid())
+  targetId  String
+  actorId   String
+  action    String
+  version   Int
+  reason    String   @db.Text
+  payload   Json
+  createdAt DateTime @default(now())
+  target    User     @relation("UserAdminTarget", fields: [targetId], references: [id], onDelete: Restrict)
+  actor     User     @relation("UserAdminActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([targetId, createdAt])
+  @@index([actorId])
+  @@map("user_admin_events")
 }

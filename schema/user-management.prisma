@@ -1,0 +1,15 @@
+model UserAdminEvent {
+  id String @id @default(uuid())
+  targetId String
+  actorId String
+  action String
+  version Int
+  reason String @db.Text
+  payload Json
+  createdAt DateTime @default(now())
+  target User @relation("UserAdminTarget", fields: [targetId], references: [id], onDelete: Restrict)
+  actor User @relation("UserAdminActor", fields: [actorId], references: [id], onDelete: Restrict)
+  @@index([targetId, createdAt])
+  @@index([actorId])
+  @@map("user_admin_events")
+}

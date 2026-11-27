@@ -1,0 +1,14 @@
+import { z } from "zod";
+export const newPassword = z.string().min(12, "Use at least 12 characters.").max(72).refine(value => Buffer.byteLength(value, "utf8") <= 72 && !value.includes("\0"), "Password must use at most 72 UTF-8 bytes, without null characters.");
+const reason = z.string().trim().min(5).max(1000);
+const profile = { firstName: z.string().trim().min(1).max(100), lastName: z.string().trim().min(1).max(100), branchId: z.uuid(), roleId: z.uuid() };
+export const createUserBody = z.object({ ...profile, username: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{2,49}$/), temporaryPassword: newPassword, reason }).strict();
+export const updateUserBody = z.object({ ...profile, version: z.number().int().positive(), reason }).strict();
+export const userActionBody = z.object({ version: z.number().int().positive(), reason }).strict();
+export const resetPasswordBody = userActionBody.extend({ temporaryPassword: newPassword });
+export const changePasswordBody = z.object({ currentPassword: z.string().min(1).max(200), newPassword }).strict();
+export const userQuery = z.object({ page: z.coerce.number().int().min(1).max(100000).default(1), search: z.string().trim().max(100).default(""), branchId: z.uuid().optional(), roleId: z.uuid().optional(), active: z.enum(["true", "false", "all"]).default("true") }).strict();
+export type CreateUser = z.infer<typeof createUserBody>;
+export type UpdateUser = z.infer<typeof updateUserBody>;
+export type UserAction = z.infer<typeof userActionBody>;
+export type UserQuery = z.infer<typeof userQuery>;

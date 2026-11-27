@@ -1,0 +1,6 @@
+// Add to User, preserving all other fields:
+// salesAssigned SalesReport[] @relation("SalesAssignee")
+// Add to SalesReport, preserving all other fields:
+// assignedToId String?
+// assignedTo User? @relation("SalesAssignee", fields: [assignedToId], references: [id], onDelete: Restrict)
+// @@index([assignedToId, status])

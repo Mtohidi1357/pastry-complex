@@ -8,6 +8,6 @@ export default async function Page() {
     if (!token) redirect("/login");
     let user: JwtPayload;
     try { user = verifyToken(token); } catch { redirect("/login"); }
-    if (!["INV", "BM", "ADMIN"].includes(user.roleCode)) redirect("/dashboard/inbox");
+    if (!["SP", "BM", "ADMIN"].includes(user.roleCode)) redirect("/dashboard/inbox");
     return <SalesWorkspace />;
 }

@@ -1,4 +1,5 @@
 export const Roles = {
+  SP: "SP",
   ADMIN: "ADMIN",
   BM: "BM",
   WM: "WM",

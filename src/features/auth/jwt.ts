@@ -25,12 +25,12 @@ export function createToken(
         {
 
             expiresIn: "8h",
+            algorithm: "HS256",
 
         }
 
     );
 }
-
 export function verifyToken(
     token: string
 ): JwtPayload {
@@ -49,7 +49,8 @@ export function verifyToken(
         token,
 
         JWT_SECRET,
-
+        { algorithms: ["HS256"] },
     ) as JwtPayload;
 
 }
+

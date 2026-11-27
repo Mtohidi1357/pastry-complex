@@ -1,8 +1,7 @@
 import type { NextRequest } from "next/server";
 import { z, ZodError } from "zod";
-import type { CurrentUser, JwtPayload } from "@/features/auth/authTypes";
-import { authenticate } from "@/features/auth/authMiddleware";
-import { verifyToken } from "@/features/auth/jwt";
+import type { CurrentUser } from "@/features/auth/authTypes";
+import { authenticate, authenticateToken } from "@/features/auth/authMiddleware";
 import { AuthenticationError } from "@/errors/AuthenticationError";
 import { AppError } from "@/errors/AppError";
 import { ApiErrorCode } from "@/types/api";
@@ -20,9 +19,7 @@ export async function GET(req: NextRequest, { params }: Context) {
         if (req.headers.has("authorization")) user = await authenticate(req);
         else {
             const cookie = req.cookies.get("token")?.value; if (!cookie) throw new AuthenticationError("Sign in to view product photos.");
-            let payload: JwtPayload;
-            try { payload = verifyToken(cookie); } catch { throw new AuthenticationError("Your login expired. Sign in again."); }
-            user = { id: payload.userId, username: payload.username, roleCode: payload.roleCode, branchId: payload.branchId };
+            user = await authenticateToken(cookie);
         }
         const image = await productImage(user, z.uuid().parse((await params).id));
         const buffer = new ArrayBuffer(image.data.byteLength); new Uint8Array(buffer).set(image.data);

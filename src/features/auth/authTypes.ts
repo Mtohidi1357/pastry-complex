@@ -1,6 +1,7 @@
 import { RoleCode } from "@/lib/constants/roles";
 
 export interface JwtPayload {
+    authVersion?: number;
 
     userId: string;
 
@@ -13,6 +14,7 @@ export interface JwtPayload {
 }
 
 export interface CurrentUser {
+    authVersion?: number;
 
     id: string;
 
@@ -25,6 +27,7 @@ export interface CurrentUser {
 }
 
 export interface LoggedInUser {
+    mustChangePassword?: boolean;
     id: string,
     username: string,
     firstName: string,

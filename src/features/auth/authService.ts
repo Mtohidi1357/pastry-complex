@@ -3,8 +3,8 @@ import { authRepository } from "./authRepository";
 import { verifyPassword } from "./password";
 import { createToken } from "./jwt";
 import { AuthenticationError } from "@/errors/AuthenticationError";
-import { JwtPayload, LoggedInUser } from "./authTypes";
-import { RoleCode } from "@/lib/constants/roles";
+import type { JwtPayload, LoggedInUser } from "./authTypes";
+import type { RoleCode } from "@/lib/constants/roles";
 
 
 export interface LoginRequest {
@@ -33,7 +33,7 @@ export async function login(
         );
     }
 
-    if (!user.isActive) {
+    if (!user.isActive || !user.branch.isActive) {
         throw new AuthenticationError(
             "User is inactive."
         );
@@ -52,6 +52,7 @@ export async function login(
     }
 
     const payload: JwtPayload = {
+        authVersion: user.authVersion,
         userId: user.id,
         username: user.username,
         roleCode: user.role.code as RoleCode,
@@ -65,6 +66,7 @@ export async function login(
         token,
         user: {
         id: user.id,
+        mustChangePassword: user.mustChangePassword,
         username: user.username,
         firstName: user.firstName,
         lastName: user.lastName,
