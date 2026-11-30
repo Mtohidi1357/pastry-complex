@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "vercel-build": "prisma generate && next build"
   },
   "dependencies": {
     "@prisma/adapter-mariadb": "^7.8.0",
@@ -37,5 +38,15 @@
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
+  },
+  "override": {
+    "@prisma/adapter-mariadb": {
+      "mariadb": "3.5.5"
+    }
+  },
+  "overrides": {
+    "@prisma/adapter-mariadb": {
+      "mariadb": "3.5.5"
+    }
   }
 }
