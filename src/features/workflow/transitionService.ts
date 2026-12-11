@@ -19,7 +19,6 @@ import type { CurrentUser } from "../auth/authTypes";
 import { Roles } from "@/lib/constants/roles";
 import { BusinessError } from "@/errors/BusinessError";
 import { BusinessErrorCode } from "@/types/business";
-import { userRepository } from "@/features/user/userRepo";
 import { WorkflowAction } from "./wrokFlowDefinition";
 import { requestPolicy } from "../dailyRequest/requestPolicy";
 import { withRequestEditLease } from "../dailyRequest/withRequestEditLease";
@@ -116,14 +115,80 @@ export async function transition(
             if (!cancellation.allowed) throw new PermissionDeniedError(cancellation.reason);
             // Cancellation ends the assignment; it has no next workflow user.
             updateData.assignedTo = { disconnect: true };
+        } else if (request.action === WorkflowAction.CLOSE_REQUEST) {
+            updateData.assignedTo = {disconnect: true};
+        } else if (request.action === WorkflowAction.START_PRODUCTION){
+            // Keep the same assigned to and     
         } else {
-            const targetUsers = await getTargetUser(dailyRequest.branchId, request.action, tx);
-            if (!targetUsers || targetUsers.length === 0) {
-                throw new Error("No target user found for the action requested.");
-            }
-            const assignedTo = await userRepository.findUser(tx, { username: targetUsers[0].userName });
-            if (!assignedTo) throw new Error("Target user not found.");
-            updateData.assignedTo = { connect: { id: assignedTo.id } };
+            let recipientWhere: Prisma.UserWhereInput;
+            let recipientDescription: string;
+
+            if ( request.action === WorkflowAction.SUBMIT_INVENTORY || 
+                request.action === WorkflowAction.COMPLETE_PRODUCTION
+            ) {
+                recipientWhere = {
+                branchId: dailyRequest.branchId,
+                role: { is: { code: 
+                    Roles.BM
+                }},
+                branch: {
+                    is: {
+                        isActive: true,
+                        type: "SALES",
+                    },
+                },
+            };
+            recipientDescription = "branch manager in this request's branch";
+        } else if (request.action === WorkflowAction.SUBMIT_MANAGER) {
+            recipientWhere = {
+                role: { is:{ code:
+                    Roles.BM
+                }
+                },
+                branch: {
+                    is: {
+                        isActive: true,
+                        type: "BAKERY",
+                    },
+                },
+            };
+            recipientDescription = "workshop manager";
+        } else {
+            throw new AppError(
+                ApiErrorCode.VALIDATION_ERROR, "No recipient rules is configured for this action.",
+                409,
+            );
+        }
+
+        const recipients = await tx.user.findMany({
+            where: {
+                ...recipientWhere,
+                isActive: true,
+                mustChangePassword: false,
+            },
+            select: {id: true},
+            take: 2,
+        });
+
+        if (recipients.length === 0) {
+            throw new AppError(
+                ApiErrorCode.VALIDATION_ERROR,
+                `No eligible ${recipientDescription} was found. Ask the administrator to activate an account and ensure its initial password change is complete.`,
+                409,
+            );
+
+        }
+
+        if ( recipients.length > 1) {
+            throw new AppError(
+                ApiErrorCode.VALIDATION_ERROR,
+                `Multipl eligible users match the next ${recipientDescription},
+                Explicit recipient routing must be configured before submitting.`,
+                409,
+            );
+        }
+
+            updateData.assignedTo = { connect: { id: recipients[0].id } };
         }
 
         const closedAt = new Date();
